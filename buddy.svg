@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 280" width="230" height="280">
+<defs><linearGradient id="coat" x2=".7" y2="1"><stop stop-color="#304e74"/><stop offset="1" stop-color="#112843"/></linearGradient><linearGradient id="sun" x2=".4" y2="1"><stop stop-color="#ffe25a"/><stop offset="1" stop-color="#ffab0d"/></linearGradient></defs>
+<style>@keyframes wave{50%{transform:rotate(-33deg)}}@keyframes blink{50%{transform:scaleY(.1)}}.wing{transform-origin:155px 165px;animation:wave .58s ease-in-out 4}.eyes{transform-origin:109px 91px;animation:blink .2s 1s 1}@media(prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<ellipse cx="105" cy="257" rx="84" ry="10" fill="#135878" opacity=".16"/>
+<g fill="#ffab13"><ellipse cx="68" cy="245" rx="34" ry="15"/><ellipse cx="142" cy="245" rx="34" ry="15"/></g>
+<path d="M51 132Q15 116 14 165T49 221Z" fill="#00b59d"/>
+<path class="wing" transform="rotate(0 155 165)" d="M145 148C183 145 204 76 219 95Q239 128 191 179Q145 214 145 148" fill="url(#coat)"/>
+<path d="M41 124Q-5 248 104 248Q207 248 158 124Z" fill="url(#coat)"/>
+<ellipse cx="108" cy="194" rx="51" ry="49" fill="#f9fdff"/>
+<path d="M80 32Q45 18 58 13T95 19Q74 -4 99 6Q118 13 123 34" fill="#2d4769"/>
+<path d="M25 105C17 3 174 -13 183 88C194 178 32 181 25 105" fill="url(#coat)"/>
+<path d="M40 103C37 59 86 42 109 73C142 34 174 71 173 102C173 162 44 165 40 103" fill="white"/>
+<g class="eyes" transform="translate(0 0) scale(1 1)" fill="#13263f"><ellipse cx="79" cy="91" rx="10" ry="14"/><ellipse cx="142" cy="91" rx="10" ry="14"/><circle cx="82" cy="85" r="4" fill="white"/><circle cx="145" cy="85" r="4" fill="white"/></g>
+<g fill="#ff9f9f"><ellipse cx="61" cy="109" rx="10" ry="6"/><ellipse cx="158" cy="109" rx="10" ry="6"/></g>
+<path d="M93 107 Q111 91 129 107Q110 129 93 107" fill="#ffb210"/>
+<path d="M96 108Q111 110 126 108Q111 123 96 108" fill="#962d31"/>
+<path d="M59 151Q37 156 33 221L61 221L84 152" fill="#ffa704"/>
+<path d="M42 140Q92 158 167 139" fill="none" stroke="#e88709" stroke-width="23" stroke-linecap="round"/>
+<path d="M42 136Q98 154 166 135" fill="none" stroke="url(#sun)" stroke-width="22" stroke-linecap="round"/>
+<path d="M39 151C28 154 14 203 31 218C41 228 73 179 59 159Q50 146 39 151" fill="url(#coat)"/>
+</svg>

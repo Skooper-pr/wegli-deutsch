@@ -105,6 +105,10 @@ function valid(s) {
   return (
     obj(s) &&
     s.v === 1 &&
+    (s.book == null ||
+      (obj(s.book) &&
+        Object.values(s.book).every((t) => typeof t === "string"))) &&
+    (s.intro == null || typeof s.intro === "boolean") &&
     range(s.unit, 48) &&
     [10, 15, 20, 30, 45, 60, 90].includes(s.goal) &&
     ["done", "sessions", "cards", "days", "notes", "tests", "log"].every((k) =>
@@ -299,16 +303,6 @@ function home(c, l, d) {
   );
   if (resume >= 0) k = resume;
   let done = k < 0;
-  let command = done ? "nextUnit" : "start:" + c.i + ":" + k;
-  let label = done
-    ? c.i % 12 === 11
-      ? "اختبار المستوى"
-      : "الوحدة التالية"
-    : st.sessions[c.i + "-" + k]
-      ? "تابع الدرس"
-      : k
-        ? "ابدأ التمرين"
-        : "ابدأ الدرس";
   let linkPath = btn("nav:1", "كل الوحدات " + I("ChevronLeft", 16), "text");
   let w =
     words[
@@ -316,19 +310,11 @@ function home(c, l, d) {
         .length % words.length
     ];
   return (
-    '<div class="grid"><div><section class="hero">' +
-    tag(
-      "<bdi>" + levels[l] + "</bdi> &nbsp;•&nbsp; الوحدة " + ((c.i % 12) + 1),
-    ) +
-    "<h2>" +
+    '<div class="grid"><div>' +
+    getStarted(c, k, done) +
+    '<div class="between sectionTitle"><h2>' +
     c.title +
-    '</h2><div class="meta">' +
-    I("BookOpen", 17) +
-    " 4 دروس &nbsp; " +
-    I("Clock", 16) +
-    " 28 دقيقة</div>" +
-    main(command, I(done ? "ArrowLeft" : "Play", 19) + label) +
-    '</section><div class="between sectionTitle"><h2>دروس الوحدة</h2>' +
+    "</h2>" +
     linkPath +
     '</div><div class="lessons">' +
     steps
@@ -342,10 +328,10 @@ function home(c, l, d) {
             '">' +
             I(symbols[j], 25) +
             '</span><span class="grow"><strong>' +
-            name +
+            titles[j] +
             "</strong><small>الدرس " +
             (j + 1) +
-            " &nbsp; • &nbsp; " +
+            " &nbsp; • &nbsp; فيديو وتدريب &nbsp; • &nbsp; " +
             mins[j] +
             " دقائق</small></span>" +
             (fin ? I("CircleCheck") : on ? tag("الآن") : "") +
@@ -566,11 +552,13 @@ function results(q) {
 const goethe = "https://www.goethe.de/ins/de/en/prf/exc.html";
 function plan() {
   return (
-    '<section class="card prose"><h2>من الصفر إلى B2</h2><p>ابدأ بالحروف، ثم ادرس وحدة في الأسبوع مع دروس VHS ومحادثة حقيقية. جرّب 6 أيام في الأسبوع، 90 دقيقة يوميًا. قسّمها إلى 30 دقيقة هنا و60 دقيقة للتوسّع. إذا كان وقتك أقل، مدّد الوحدة إلى أسبوعين أو أكثر.</p><p>يقدّر معهد غوته الوصول إلى B2 بنحو 600 إلى 800 حصة من 45 دقيقة، أي 450 إلى 600 ساعة تدريس. عند 9 ساعات أسبوعيًا يعادل ذلك حسابيًا 50 إلى 67 أسبوعًا. قد تحتاج أكثر في الدراسة الذاتية.</p>' +
+    '<section class="card prose"><h2>أول يوم؟ ابدأ هنا</h2><p>اكتفِ بكلمة واحدة اليوم إذا أردت. شاهد المقطع وقلها، ثم انسخها واكتبها من الذاكرة. غدًا راجعها قبل أن تضيف كلمتين. يمكنك زيادة وقتك تدريجيًا.</p>' +
+    main("basic:0", "جرّب أول كلمة") +
+    '</section><section class="card prose"><h2>من الصفر إلى B2</h2><p>عندما تصبح جاهزًا، ادرس وحدة في الأسبوع مع دروس VHS ومحادثة حقيقية. جرّب 6 أيام في الأسبوع، 90 دقيقة يوميًا. قسّمها إلى 30 دقيقة هنا و60 دقيقة للتوسّع. إذا كان وقتك أقل، مدّد الوحدة إلى أسبوعين أو أكثر.</p><p>يقدّر معهد غوته الوصول إلى B2 بنحو 600 إلى 800 حصة من 45 دقيقة، أي 450 إلى 600 ساعة تدريس. عند 9 ساعات أسبوعيًا يعادل ذلك حسابيًا 50 إلى 67 أسبوعًا. قد تحتاج أكثر في الدراسة الذاتية.</p>' +
     btn("abc", I("Volume2") + " ابدأ بالحروف والأرقام", "outline") +
     '</section><section class="card prose"><h3>الأسبوع الأول خطوة بخطوة</h3><ol>' +
     [
-      "اسمع الحروف وجرّب كتابة اسمك. تعلّم تحيات الوحدة الأولى واسترجعها من الذاكرة.",
+      "شاهد فيديو أول كلمة. تدرّب على كتابتها ثم جرّب عبارة ثانية حين تستعد.",
       "راجع بطاقات الأمس. استمع دون النظر للنص، ثم أعد المقطع وقلّد المتحدث وأكمل الإملاء.",
       "اقرأ الحوار وأجب قبل كشف الترجمة. غيّر الاسم في المثال ورتّب الجملة من جديد.",
       "سجّل تعريفك بنفسك ثم اكتبه. قارنه بالمثال وصحّح خطأ واحدًا.",
@@ -762,6 +750,7 @@ function silence() {
   player = null;
 }
 function speak(id, slow = false) {
+  modal.querySelector("video")?.pause();
   silence();
   let a = (player = new Audio("audio/" + id + ".mp3"));
   a.playbackRate = slow ? 0.75 : 1;
@@ -778,6 +767,7 @@ function stopRec() {
   }
 }
 function dispose() {
+  modal.querySelector("video")?.pause();
   silence();
   stopRec();
   if (blobUrl) URL.revokeObjectURL(blobUrl);
@@ -844,10 +834,10 @@ function start(i, k) {
     key,
     s,
     len: [12, 7, 3, 2][k],
-    title: steps[k],
+    title: titles[k],
   };
   save();
-  showStep();
+  lessonIntro();
 }
 function pick(opts, ans) {
   active.opts = mix(opts);
@@ -879,6 +869,7 @@ function showStep() {
   a.locked = false;
   a.w = null;
   a.repeat = false;
+  if (kind === "lesson") return learn(a);
   if (kind === "rev") {
     w = a.list[p];
     a.w = w;
@@ -919,103 +910,11 @@ function showStep() {
         c.quiz[0] +
         "</h3>" +
         pick(c.quiz.slice(1), c.quiz[1]);
-  } else if (k === 0 && p < 6) {
-    out =
-      '<div class="between">' +
-      tag("عبارة " + (p + 1) + " من 6") +
-      star(w) +
-      '</div><h2 class="term">' +
-      de(w.g) +
-      "</h2>" +
-      audio(w.id) +
-      "<h3>" +
-      w.a +
-      "</h3><p>اسمع العبارة ثم كرّرها بصوتك.</p>" +
-      (i < 2 ? btn("abcLesson", "مرجع الحروف والأرقام", "text") : "") +
-      main("advance", p === 5 ? "اختبر ذاكرتي" : "التالي");
-  } else if (k === 0 || (k === 1 && p < 6)) {
-    w = c.words[(p * 5 + (k ? 2 : 1)) % 6];
-    a.w = w;
-    let field = k === 1 || p % 2 ? "a" : "g",
-      other = field === "a" ? "g" : "a";
-    let opts = [w, ...mix(c.words.filter((v) => v !== w)).slice(0, 3)];
-    out = k
-      ? "<h3>ماذا سمعت؟</h3>" + listen(w.id)
-      : '<h3>اختر الترجمة المناسبة</h3><h2 dir="auto">' +
-        esc(w[other]) +
-        "</h2>";
-    out += pick(
-      opts.map((z) => z[field]),
-      w[field],
-    );
-  } else if (k === 1) {
-    a.answer = c.ex;
-    out =
-      "<h3>اكتب الجملة التي تسمعها</h3>" +
-      listen(i + "-7") +
-      '<input autocomplete="off" lang="de" id="dict" dir="ltr" placeholder="Deutsch …" value="' +
-      esc(s.draft) +
-      '"><p>يمكن كتابة ae وoe وue وss بدل ä وö وü وß.</p>' +
-      main("dict", "تحقّق");
-  } else if (k === 2 && p === 0) {
-    out =
-      '<p class="passage">' +
-      de(c.text) +
-      "</p>" +
-      audio(i + "-6") +
-      "<details><summary>الترجمة العربية</summary><p>" +
-      c.tr +
-      '</p></details><h3 dir="auto">' +
-      c.quiz[0] +
-      "</h3>" +
-      pick(c.quiz.slice(1), c.quiz[1]);
-  } else if (k === 2 && p === 1) {
-    out =
-      '<h3>لاحظ تركيب الجملة</h3><p class="passage">' +
-      de(c.ex) +
-      "</p>" +
-      audio(i + "-7") +
-      '<p class="rule">' +
-      c.rule +
-      "</p>" +
-      main("advance", "جرّب ترتيب الجملة");
-  } else if (k === 2) {
-    a.parts = mix(c.ex.split(" "));
-    if (a.parts.join(" ") === c.ex) a.parts.reverse();
-    a.chosen = [];
-    a.answer = c.ex;
-    out =
-      '<h3>رتّب الكلمات كما في المثال</h3><p>اضغط على كلمة في الإجابة لإعادتها.</p><div id="sort"></div>' +
-      main("sortCheck", "تحقّق");
-  } else if (k === 3 && p === 0) {
-    out =
-      '<h3>تحدّث بالألمانية</h3><p class="rule">' +
-      c.task +
-      '</p><details><summary>استمع إلى مثال من النص</summary><p class="passage">' +
-      de(c.text) +
-      "</p>" +
-      audio(i + "-6") +
-      '</details><button id="rec" class="outline" data-do="record">' +
-      I("Mic") +
-      'سجّل صوتك</button><audio id="mine" controls hidden></audio><p>قارن نطقك بالإيقاع والمخارج. التسجيل اختياري ويبقى هنا حتى تغادر الخطوة. لا يوجد تقييم آلي.</p>' +
-      main("advance", "تدرّبت بصوت عالٍ");
-  } else {
-    out =
-      "<h3>اكتب بالألمانية</h3><p>" +
-      c.task +
-      '</p><textarea id="writing" lang="de" dir="ltr" maxlength="7000" placeholder="Schreib hier …">' +
-      esc(st.notes[i]) +
-      '</textarea><small id="wc"></small><details><summary>راجع القاعدة</summary><p>' +
-      c.rule +
-      "</p>" +
-      de(c.ex) +
-      '</details><label><input type="checkbox" id="checked"> راجعت المطلوب وموقع الفعل وأدوات الأسماء بنفسي</label>' +
-      main("write", "احفظ وأنهِ الدرس");
   }
   openBox(
     out + '<div aria-live="polite" id="feedback"></div>',
     title + " · " + (p + 1) + " / " + len,
-    (p / len) * 100,
+    ((p + 1) / len) * 100,
   );
   if ($("#sort")) drawSort();
   if ($("#writing")) wordcount();
@@ -1037,11 +936,18 @@ function wordcount() {
     "عدد الكلمات " +
     n +
     " · هدف مقترح " +
-    [6, 30, 80, 150][Math.floor(active.i / 12)];
+    (active.i < 12
+      ? "جملة واحدة"
+      : [0, 30, 80, 150][Math.floor(active.i / 12)] + " كلمة");
 }
 function grade(response) {
   let a = active;
+  if (a.kind === "basic") return basicGrade(response);
   if (a.locked) return;
+  if (!response.trim()) {
+    $("#feedback").textContent = "جرّب الإجابة أولًا، أو افتح المساعدة.";
+    return;
+  }
   let ok = norm(response) === norm(a.answer);
   a.locked = true;
   if (!ok) a.s.err++;
@@ -1062,17 +968,20 @@ function grade(response) {
   let fb = $("#feedback");
   fb.className = ok ? "yes" : "no";
   fb.innerHTML =
-    (ok ? "أحسنت!" : "الإجابة الصحيحة") +
+    (ok ? '<div class="cheer">' + buddy(50) + "أحسنت!</div>" : "لنراجعها معًا") +
     " <strong><bdi>" +
     esc(a.answer) +
     "</bdi></strong>" +
     (a.w ? audio(a.w.id) : "") +
-    main(a.repeat ? "retry" : "advance", a.repeat ? "حاول مرة أخرى" : "متابعة");
+    reason(a, response, ok) +
+    main(a.repeat ? "retry" : "advance", a.repeat ? "أجرّب من جديد" : "متابعة");
   fb.scrollIntoView({ block: "nearest" });
 }
 function advance() {
   let a = active,
     s = a.s;
+  delete s.draft;
+  delete s.scaffold;
   if (++s.pos < a.len) {
     save();
     showStep();
@@ -1083,6 +992,7 @@ function advance() {
     cmd = "close",
     label = "العودة";
   if (a.kind === "lesson") {
+    if (a.i === 0) st.intro = true;
     delete st.sessions[a.key];
     let first = !st.done[a.key];
     st.done[a.key] = true;
@@ -1127,13 +1037,17 @@ function advance() {
       (s.err
         ? "ستجد الكلمات المنسيّة في المراجعة."
         : "تدرّب مجددًا في موعد المراجعة.");
+  if (a.kind === "lesson")
+    msg +=
+      '</p><details class="script"><summary>ما أحفظه وما أكتبه في دفتري</summary>' +
+      memo(course[a.i], a.k, false) +
+      "</details><p>";
   active = null;
   save();
   render();
   openBox(
-    '<div class="medal">' +
-      I("Trophy", 46) +
-      "</div><h2>أحسنت، أنهيت التدريب!</h2><p>" +
+    buddy(104) +
+      "<h2>أحسنت، أنهيت التدريب!</h2><p>" +
       msg +
       "</p>" +
       main(cmd, label) +
@@ -1218,6 +1132,10 @@ document.addEventListener("input", (e) => {
     $("#results").innerHTML = results(t.value);
     return;
   }
+  if (t.id === "memo") {
+    st.book ??= {};
+    st.book[active?.i ?? st.unit] = t.value;
+  }
   if (t.id === "writing") {
     st.notes[active.i] = t.value;
     wordcount();
@@ -1243,6 +1161,58 @@ document.addEventListener("click", (e) => {
     n = +t,
     a = active;
   switch (cmd) {
+    case "basic":
+      beginBasics(n);
+      break;
+    case "freshGreetings":
+      move(0);
+      start(0, 0);
+      break;
+    case "book":
+      book(n, +u);
+      break;
+    case "playFilm":
+      startFilm();
+      break;
+    case "part":
+      partAudio(n, +u);
+      break;
+    case "begin":
+      showStep();
+      break;
+    case "restart":
+      a.s.pos = 0;
+      delete a.s.scaffold;
+      delete a.s.draft;
+      save();
+      showStep();
+      break;
+    case "film":
+      lessonIntro();
+      break;
+    case "previous":
+      if (a.s.scaffold) {
+        delete a.s.scaffold;
+        showStep();
+      } else if (a.s.pos > 0) {
+        a.s.pos--;
+        delete a.s.draft;
+        showStep();
+      } else lessonIntro();
+      save();
+      break;
+    case "ready":
+      a.s.scaffold = true;
+      save();
+      showStep();
+      break;
+    case "letter":
+      insertLetter(t);
+      break;
+    case "uncover":
+      $("#choices").hidden = false;
+      b.hidden = true;
+      break;
     case "nav":
       silence();
       if (n === 1) lev = Math.floor(st.unit / 12);
@@ -1335,6 +1305,7 @@ document.addEventListener("click", (e) => {
       grade(a.chosen.map((j) => a.parts[j]).join(" "));
       break;
     case "retry":
+      if (a?.s && $("#dict")) delete a.s.draft;
       showStep();
       break;
     case "advance":
@@ -1345,11 +1316,18 @@ document.addEventListener("click", (e) => {
       break;
     case "write":
       if (
+        a.i === 0 &&
+        !/\bich\s+hei(?:ß|ss)e\s+[a-zäöü]/i.test($("#writing").value)
+      ) {
+        $("#feedback").innerHTML = "ابدأ هكذا ثم أضف اسمك " + de("Ich heiße …");
+        return;
+      }
+      if (
         !/[a-zäöüß]{2}/i.test($("#writing").value) ||
         !$("#checked").checked
       ) {
         $("#feedback").textContent =
-          "اكتب إجابتك وفعّل خانة المراجعة بعد التحقق منها.";
+          "اكتب إجابتك بالألمانية ثم ضع علامة بعد مراجعتها.";
         return;
       }
       advance();
