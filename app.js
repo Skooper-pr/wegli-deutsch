@@ -53,7 +53,16 @@ const course = rows.map(([title, w, text, tr, quiz, rule, ex, task], i) => ({
   task,
   i,
 }));
-const words = course.flatMap((c) => c.words),
+const words = course.flatMap((c) => [
+    ...c.words,
+    ...talks[c.i].parts.map((p, j) => ({
+      i: c.i,
+      j: j + 6,
+      id: talkId(c.i, j),
+      g: p[2],
+      a: p[3],
+    })),
+  ]),
   byId = Object.fromEntries(words.map((w) => [w.id, w]));
 const levels = ["A1", "A2", "B1", "B2"],
   names = ["مبتدئ", "أساسي", "متوسط", "فوق المتوسط"];
@@ -65,7 +74,7 @@ const steps = [
   ],
   symbols = ["BookOpen", "Headphones", "BookText", "Mic"],
   mins = [5, 6, 7, 10];
-const KEY = "wegli-deutsch-v1",
+const KEY = storagePrefix + (trialID ? "-trial-" + trialID : ""),
   initial = () => ({
     v: 1,
     unit: 0,
@@ -105,6 +114,7 @@ function valid(s) {
   return (
     obj(s) &&
     s.v === 1 &&
+    goodPlus(s.plus) &&
     (s.book == null ||
       (obj(s.book) &&
         Object.values(s.book).every((t) => typeof t === "string"))) &&
@@ -127,12 +137,13 @@ function valid(s) {
       ([d, v]) =>
         /^\d{4}-\d\d-\d\d$/.test(d) &&
         obj(v) &&
-        [v.xp, v.num, v.sec].every((x) => range(x, 1e7)),
+        [v.xp, v.num, v.sec, v.attempts ?? 0].every((x) => range(x, 1e7)),
     ) &&
     Object.entries(s.sessions).every(
       ([k, x]) =>
         /^\d+-[0-3]$/.test(k) &&
         obj(x) &&
+        +k.split("-")[0] < 48 &&
         range(x.pos, [12, 7, 3, 2][+k.split("-")[1]]) &&
         range(x.err, 100000),
     ) &&
@@ -191,10 +202,13 @@ function earn(x) {
   today().xp += x;
   save();
 }
+function participated(d) {
+  return !!(d?.attempts || d?.num || (d?.closed && d?.attempts == null));
+}
 function streak() {
   let n = 0,
-    k = today().closed ? 0 : -1;
-  while (st.days[day(k--)]?.closed) n++;
+    k = participated(today()) ? 0 : -1;
+  while (participated(st.days[day(k--)])) n++;
   return n;
 }
 const due = () => words.filter((w) => st.cards[w.id]?.due <= day());
@@ -292,6 +306,7 @@ function render() {
     ) +
     btn("nav:6", I("Settings"), "mob", "الإعدادات") +
     "</div></header>" +
+    trialBadge() +
     (storageOk ? "" : "<p>الحفظ المحلي غير متاح. استخدم النسخ الاحتياطي.</p>") +
     [home, path, review, dictionary, plan, progress, settings][page](c, l, d) +
     "</main>";
@@ -311,7 +326,7 @@ function home(c, l, d) {
     ];
   return (
     '<div class="grid"><div>' +
-    getStarted(c, k, done) +
+    newHero(c, k, done) +
     '<div class="between sectionTitle"><h2>' +
     c.title +
     "</h2>" +
@@ -340,8 +355,11 @@ function home(c, l, d) {
         );
       })
       .join("") +
-    '</div></div><div class="rail">' +
+    "</div>" +
+    newTools(c) +
+    '</div><div class="rail">' +
     goal(d) +
+    challengeToday() +
     '<section class="card word"><div class="between"><h3>' +
     I("Lightbulb") +
     "كلمة اليوم</h3>" +
@@ -376,13 +394,13 @@ function week() {
         return (
           '<div class="' +
           (j === index ? "isToday " : "") +
-          (st.days[v]?.closed ? "closed" : "") +
+          (participated(st.days[v]) ? "closed" : "") +
           '" title="' +
           v +
           '">' +
           s +
           "<b>" +
-          (st.days[v]?.closed ? I("Check", 15) : Number(v.slice(-2))) +
+          (participated(st.days[v]) ? I("Check", 15) : Number(v.slice(-2))) +
           "</b></div>"
         );
       })
@@ -421,6 +439,7 @@ function goal(d) {
 }
 function path() {
   return (
+    atlas() +
     '<div class="between wrap"><p>اختر وحدة للبدء أو لمراجعتها.</p>' +
     btn("abc", "الحروف والأرقام " + I("Languages"), "text") +
     '</div><div class="tabs">' +
@@ -459,39 +478,19 @@ function path() {
     btn(
       "test:" + lev,
       I("Trophy") +
-        "اختبار " +
+        "مراجعة " +
         levels[lev] +
         (st.tests[lev] != null
           ? " · أفضل نتيجة " + st.tests[lev] + " من 12"
           : ""),
       "outline wide",
     ) +
-    "</section>"
+    "</section>" +
+    mapCards()
   );
 }
 function review() {
-  let n = due().length,
-    all = Object.keys(st.cards).length;
-  return (
-    '<section class="card center"><div class="medal">' +
-    I("Layers", 42) +
-    "</div><h2>" +
-    (n ? n + " بطاقة بانتظارك" : "لا توجد بطاقات مستحقة الآن") +
-    "</h2><p>" +
-    (all
-      ? "جرّب استرجاع المعنى قبل كشف الجواب. البطاقات المحفوظة في جدولك " +
-        all +
-        "."
-      : "ابدأ درس الكلمات لتدخل بطاقاتك جدول المراجعة.") +
-    "</p>" +
-    main(
-      n ? "rev:due" : all ? "rev:all" : "nav:0",
-      n ? "ابدأ المراجعة" : all ? "تدريب إضافي" : "افتح دروس اليوم",
-    ) +
-    '</section><section class="card prose"><h3>متى تعود البطاقة؟</h3><p>بعد الإجابة الصحيحة تعود بعد يوم، ثم 3 و7 و14 و30 و60 يومًا. إذا نسيت كلمة تعود اليوم. التدريب الإضافي لا يؤجّل المراجعات.</p>' +
-    btn("nav:3", "تصفّح الكلمات " + I("ArrowLeft", 16), "text") +
-    "</section>"
-  );
+  return drillPage();
 }
 function star(w) {
   let on = st.star.includes(w.id);
@@ -507,7 +506,7 @@ function dictionary() {
     '<div class="between search">' +
     I("Search") +
     '<input type="search" id="find" placeholder="ابحث بالعربية أو بالألمانية" aria-label="البحث في القاموس"></div><div class="tabs">' +
-    ["الكل", ...levels, "المحفوظة"]
+    ["الكل", ...levels, "المحفوظة", "الحوارات"]
       .map((x, j) => btn("filter:" + j, x, j === filter ? "selected" : ""))
       .join("") +
     '</div><div id="results" class="card">' +
@@ -521,7 +520,9 @@ function results(q) {
       (!filter ||
         (filter === 5
           ? st.star.includes(w.id)
-          : Math.floor(w.i / 12) === filter - 1)) &&
+          : filter === 6
+            ? w.j > 5
+            : Math.floor(w.i / 12) === filter - 1)) &&
       norm(w.a + " " + w.g).includes(norm(q)),
   );
   return (
@@ -537,6 +538,7 @@ function results(q) {
           audio(w.id) +
           '<strong class="grow">' +
           de(w.g) +
+          badge(w.id) +
           "</strong><span>" +
           w.a +
           "</span>" +
@@ -552,23 +554,13 @@ function results(q) {
 const goethe = "https://www.goethe.de/ins/de/en/prf/exc.html";
 function plan() {
   return (
+    weekPanel() +
+    cityTasks() +
     '<section class="card prose"><h2>أول يوم؟ ابدأ هنا</h2><p>اكتفِ بكلمة واحدة اليوم إذا أردت. شاهد المقطع وقلها، ثم انسخها واكتبها من الذاكرة. غدًا راجعها قبل أن تضيف كلمتين. يمكنك زيادة وقتك تدريجيًا.</p>' +
     main("basic:0", "جرّب أول كلمة") +
     '</section><section class="card prose"><h2>من الصفر إلى B2</h2><p>عندما تصبح جاهزًا، ادرس وحدة في الأسبوع مع دروس VHS ومحادثة حقيقية. جرّب 6 أيام في الأسبوع، 90 دقيقة يوميًا. قسّمها إلى 30 دقيقة هنا و60 دقيقة للتوسّع. إذا كان وقتك أقل، مدّد الوحدة إلى أسبوعين أو أكثر.</p><p>يقدّر معهد غوته الوصول إلى B2 بنحو 600 إلى 800 حصة من 45 دقيقة، أي 450 إلى 600 ساعة تدريس. عند 9 ساعات أسبوعيًا يعادل ذلك حسابيًا 50 إلى 67 أسبوعًا. قد تحتاج أكثر في الدراسة الذاتية.</p>' +
     btn("abc", I("Volume2") + " ابدأ بالحروف والأرقام", "outline") +
-    '</section><section class="card prose"><h3>الأسبوع الأول خطوة بخطوة</h3><ol>' +
-    [
-      "شاهد فيديو أول كلمة. تدرّب على كتابتها ثم جرّب عبارة ثانية حين تستعد.",
-      "راجع بطاقات الأمس. استمع دون النظر للنص، ثم أعد المقطع وقلّد المتحدث وأكمل الإملاء.",
-      "اقرأ الحوار وأجب قبل كشف الترجمة. غيّر الاسم في المثال ورتّب الجملة من جديد.",
-      "سجّل تعريفك بنفسك ثم اكتبه. قارنه بالمثال وصحّح خطأ واحدًا.",
-      "تبادل التحية والأسئلة مع شريك لعشر دقائق. اطلب تصحيح جملة وسجّل الصياغة الصحيحة.",
-      "مثّل اللقاء دون مساعدة، واكتب الحوار من الذاكرة. راجع الأخطاء واختم اليوم.",
-      "استرح أو استدرك ما فاتك. كرّر هذا الترتيب مع موضوع كل وحدة جديدة.",
-    ]
-      .map((t) => "<li>" + t + "</li>")
-      .join("") +
-    '</ol><h3>كيف تستثمر 90 دقيقة؟</h3><p>10 دقائق مراجعة، 20 للدرس والتطبيق، 30 لدورة VHS، 15 للاستماع والتقليد، و15 للحديث أو الكتابة. مرّتين أسبوعيًا خصّص آخر نصف ساعة للحوار مع شريك أو لتصحيح كتابتك مع معلّم.</p></section><section class="card prose"><h3>متى أنتقل إلى المرحلة التالية؟</h3>' +
+    '</section><section class="card prose"><h3>كيف تستثمر 90 دقيقة؟</h3><p>10 دقائق مراجعة، 20 للدرس والتطبيق، 30 لدورة VHS، 15 للاستماع والتقليد، و15 للمحادثة أو الكتابة. مرتين أسبوعيًا خصّص آخر نصف ساعة للعمل مع شريك أو معلّم.</p></section><section class="card prose"><h3>متى أنتقل إلى المرحلة التالية؟</h3>' +
     levels
       .map(
         (s, i) =>
@@ -593,7 +585,7 @@ function plan() {
           "</div></div>",
       )
       .join("") +
-    "<p>كل أربع وحدات جرّب مهمة جديدة بلا ترجمة. في نهاية المستوى استهدف 10 من 12 في اختبار التطبيق، ثم حلّ نموذجين مختلفين من غوته بتوقيت حقيقي. راجع نتائج المهارات الأربع مع مصحّح خصوصًا الكلام والكتابة. أعد أضعف مهارة قبل الانتقال. نتيجة التطبيق للمراجعة فقط.</p>" +
+    "<p>كل أربع وحدات جرّب مهمة جديدة بلا ترجمة. في نهاية المستوى استهدف 10 من 12 في مراجعة التطبيق، ثم حلّ نموذجين مختلفين من غوته بتوقيت حقيقي. راجع نتائج المهارات الأربع مع مصحّح خصوصًا الكلام والكتابة. أعد أضعف مهارة قبل الانتقال. نتيجة التطبيق للمراجعة فقط.</p>" +
     link(goethe, "نماذج غوته الرسمية لكل مستوى") +
     '</section><section class="card prose"><h3>مصادر الخطة</h3>' +
     link(
@@ -613,10 +605,17 @@ function plan() {
 }
 function progress() {
   const days = Object.keys(st.days)
-    .filter((k) => st.days[k].closed || st.days[k].xp || st.days[k].sec)
+    .filter(
+      (k) =>
+        st.days[k].attempts ||
+        st.days[k].closed ||
+        st.days[k].xp ||
+        st.days[k].sec,
+    )
     .sort()
     .reverse();
   return (
+    scorePanel() +
     '<section class="card prose"><h3>حصيلتك حتى الآن</h3><p>' +
     days.filter((k) => st.days[k].closed).length +
     " أيام مختومة · " +
@@ -660,7 +659,9 @@ function progress() {
 }
 function settings() {
   return (
-    '<section class="card prose"><h3>هدفك اليومي بالدقائق</h3><p>يحسب المؤقّت وقت التدريب داخل الدرس والمراجعة والاختبار عندما تكون الصفحة ظاهرة.</p><div class="tabs wrap">' +
+    trials() +
+    habits() +
+    '<section class="card prose"><h3>هدفك اليومي بالدقائق</h3><p>يحسب المؤقّت وقت التدريب داخل الدرس والمراجعة والاختبار حين تكون الصفحة ظاهرة. يتوقف بعد دقيقة خمول خارج الصوت والفيديو.</p><div class="tabs wrap">' +
     [10, 15, 20, 30, 45, 60, 90]
       .map((n) => btn("goal:" + n, n, n === st.goal ? "selected" : ""))
       .join("") +
@@ -671,6 +672,8 @@ function settings() {
   );
 }
 function openBox(html, title = "", p = null) {
+  modal.querySelector("video")?.pause();
+  silence();
   modal.innerHTML =
     '<div class="between top">' +
     btn("close", I("X"), "muted", "حفظ وإغلاق") +
@@ -740,16 +743,17 @@ function norm(t) {
     .replaceAll("ö", "oe")
     .replaceAll("ü", "ue");
 }
-function schedule(id, correct) {
-  let n = correct ? Math.min(6, (st.cards[id]?.n || 0) + 1) : 0;
-  st.cards[id] = { n, due: day([0, 1, 3, 7, 14, 30, 60][n]) };
-  save();
-}
 function silence() {
+  playingSequence++;
   player?.pause();
   player = null;
 }
 function speak(id, slow = false) {
+  modal.querySelector("video")?.pause();
+  if (id.includes("-r")) {
+    let [i, j] = id.split("-r");
+    return speechList(["r" + i + "-" + j], slow ? 0.75 : 1);
+  }
   modal.querySelector("video")?.pause();
   silence();
   let a = (player = new Audio("audio/" + id + ".mp3"));
@@ -785,6 +789,7 @@ async function record() {
     stopRec();
     return;
   }
+  silence();
   let target = $("#rec"),
     sound = $("#mine");
   target.disabled = true;
@@ -805,6 +810,10 @@ async function record() {
     r.ondataavailable = (e) => parts.push(e.data);
     r.onstop = () => {
       if (!target.isConnected) return;
+      if (Date.now() - recordStart >= 60000) {
+        plus().minute = true;
+        save();
+      }
       if (blobUrl) URL.revokeObjectURL(blobUrl);
       sound.src = blobUrl = URL.createObjectURL(
         new Blob(parts, { type: r.mimeType }),
@@ -813,6 +822,7 @@ async function record() {
       target.textContent = "أعد التسجيل";
     };
     target.disabled = false;
+    let recordStart = Date.now();
     r.start();
     recording = r;
     target.textContent = "إيقاف التسجيل";
@@ -825,6 +835,8 @@ async function record() {
   }
 }
 function start(i, k) {
+  dispose();
+  rememberAction("start:" + i + ":" + k);
   let key = i + "-" + k,
     s = (st.sessions[key] ??= { pos: 0, err: 0 });
   active = {
@@ -869,19 +881,11 @@ function showStep() {
   a.locked = false;
   a.w = null;
   a.repeat = false;
-  if (kind === "lesson") return learn(a);
-  if (kind === "rev") {
-    w = a.list[p];
-    a.w = w;
-    out =
-      '<p>قل المعنى واستعمل الكلمة في جملة</p><h2 class="term">' +
-      de(w.g) +
-      "</h2>" +
-      audio(w.id) +
-      '<div id="reveal">' +
-      main("flip", "اكشف المعنى") +
-      "</div>";
-  } else if (kind === "test") {
+  if (kind === "lesson") {
+    a.help = !!s.help;
+    return learn(a);
+  }
+  if (kind === "test") {
     let v = a.list[p];
     c = course[v.i];
     w = v.w;
@@ -951,10 +955,24 @@ function grade(response) {
   let ok = norm(response) === norm(a.answer);
   a.locked = true;
   if (!ok) a.s.err++;
-  if (a.w && a.kind === "lesson") {
-    let id = a.w.id;
-    if (!ok || !st.cards[id]) schedule(id, ok);
+  let helped = !!(a.help || a.s.help),
+    first = !a.s.firstFail;
+  if (a.w && a.kind === "lesson")
+    recall(a.w.id, ok, a.k === 1 ? "اختيار" : "استرجاع", helped, first);
+  else
+    activity(
+      a.kind === "test" ? "مراجعة المستوى" : a.k === 1 ? "إملاء" : "فهم",
+      ok,
+      "",
+      helped,
+      first,
+    );
+  if (!ok) {
+    a.s.firstFail = true;
+    if (a.kind === "lesson" && a.k === 1 && !a.w)
+      plus().sentences[a.i] = (plus().sentences[a.i] || 0) + 1;
   }
+
   if (!ok && a.kind === "test") a.mistakes.push(a.list[a.s.pos].i);
   a.repeat = !ok && a.kind === "lesson";
   save();
@@ -973,13 +991,22 @@ function grade(response) {
     esc(a.answer) +
     "</bdi></strong>" +
     (a.w ? audio(a.w.id) : "") +
-    reason(a, response, ok) +
+    (a.w && a.kind === "lesson" && ok ? badge(a.w.id) : "") +
+    (a.w && a.kind === "lesson" && !ok && a.k === 0
+      ? "<p>" + smartHint(response, a.w) + "</p>"
+      : reason(a, response, ok)) +
     main(a.repeat ? "retry" : "advance", a.repeat ? "أجرّب من جديد" : "متابعة");
   fb.scrollIntoView({ block: "nearest" });
 }
-function advance() {
+function advance(skip = false) {
+  if (!skip && active.kind === "lesson") {
+    let id = queueCard();
+    if (id) return extraReview(id, () => advance(true));
+  }
   let a = active,
     s = a.s;
+  delete s.help;
+  delete s.firstFail;
   delete s.draft;
   delete s.scaffold;
   if (++s.pos < a.len) {
@@ -992,8 +1019,12 @@ function advance() {
     cmd = "close",
     label = "العودة";
   if (a.kind === "lesson") {
-    if (a.i === 0) st.intro = true;
+    if (a.i === 0) {
+      st.intro = true;
+      plus().skipWeek = true;
+    }
     delete st.sessions[a.key];
+    delete plus().resume;
     let first = !st.done[a.key];
     st.done[a.key] = true;
     if (first) {
@@ -1004,13 +1035,8 @@ function advance() {
     msg =
       (first ? "أكملت الدرس وكسبت 10 نقاط." : "أكملت تدريبًا إضافيًا.") +
       (s.err ? " عدد المحاولات غير الصحيحة " + s.err + "." : "");
-    cmd = next < 0 ? "nextUnit" : "start:" + a.i + ":" + next;
-    label =
-      next < 0
-        ? a.i % 12 === 11
-          ? "اختبار المستوى"
-          : "الوحدة التالية"
-        : "الدرس التالي";
+    cmd = next < 0 ? "story:" + a.i : "start:" + a.i + ":" + next;
+    label = next < 0 ? "محادثة الوحدة" : "الدرس التالي";
   } else if (a.kind === "test") {
     let n = 12 - s.err;
     st.tests[a.l] = Math.max(n, st.tests[a.l] || 0);
@@ -1025,7 +1051,7 @@ function advance() {
         : "") +
       "جرّب نموذجًا رسميًا لتقييم المهارات الأربع." +
       link(goethe, "نماذج غوته");
-    if (n >= 10 && a.l < 3) {
+    if (a.l < 3) {
       cmd = "unit:" + (a.l + 1) * 12;
       label = "ابدأ المستوى التالي";
     }
@@ -1065,25 +1091,10 @@ function test(l) {
     kind: "test",
     l,
     list,
-    title: "اختبار " + levels[l],
+    title: "مراجعة " + levels[l],
     len: 12,
     s: { pos: 0, err: 0 },
     mistakes: [],
-  };
-  showStep();
-}
-function revision(mode) {
-  let list = mix(
-    mode === "due" ? due() : words.filter((w) => st.cards[w.id]),
-  ).slice(0, 20);
-  if (!list.length) return render();
-  active = {
-    kind: "rev",
-    mode,
-    list,
-    title: "مراجعة",
-    len: list.length,
-    s: { pos: 0, err: 0 },
   };
   showStep();
 }
@@ -1160,12 +1171,14 @@ document.addEventListener("click", (e) => {
   let [cmd, t, u] = b.dataset.do.split(":"),
     n = +t,
     a = active;
+  if (handleNew(cmd, t, u, b)) return;
   switch (cmd) {
     case "basic":
       beginBasics(n);
       break;
     case "freshGreetings":
       move(0);
+      plus().skipWeek = true;
       start(0, 0);
       break;
     case "book":
@@ -1182,6 +1195,8 @@ document.addEventListener("click", (e) => {
       break;
     case "restart":
       a.s.pos = 0;
+      delete a.s.firstFail;
+      delete a.s.help;
       delete a.s.scaffold;
       delete a.s.draft;
       save();
@@ -1196,6 +1211,8 @@ document.addEventListener("click", (e) => {
         showStep();
       } else if (a.s.pos > 0) {
         a.s.pos--;
+        delete a.s.firstFail;
+        delete a.s.help;
         delete a.s.draft;
         showStep();
       } else lessonIntro();
@@ -1219,11 +1236,14 @@ document.addEventListener("click", (e) => {
       go(n);
       break;
     case "level":
+      if (modal.open) closeBox();
       lev = n;
       go(1);
       break;
     case "unit":
       if (modal.open) closeBox();
+      plus().skipWeek = true;
+      delete plus().resume;
       move(n);
       break;
     case "nextUnit":
@@ -1238,13 +1258,20 @@ document.addEventListener("click", (e) => {
       test(n);
       break;
     case "end":
+      dispose();
       active = null;
       summary();
       break;
     case "seal":
-      if (!today().xp && !today().sec && !$("#log").value.trim())
+      if (
+        !today().attempts &&
+        !today().xp &&
+        !today().sec &&
+        !$("#log").value.trim()
+      )
         return ($("#sealError").textContent =
           "ابدأ تدريبًا أو اكتب ما تعلّمته أولًا.");
+      today().attempts ??= 0;
       today().closed = true;
       closeBox();
       toast("ختمت يومك وحفظت تقدّمك");
@@ -1309,49 +1336,23 @@ document.addEventListener("click", (e) => {
       showStep();
       break;
     case "advance":
+      if (a.kind === "lesson" && a.k === 3 && a.s.pos === 0) activity("ترديد");
       advance();
       break;
     case "record":
       record();
       break;
-    case "write":
-      if (
-        a.i === 0 &&
-        !/\bich\s+hei(?:ß|ss)e\s+[a-zäöü]/i.test($("#writing").value)
-      ) {
-        $("#feedback").innerHTML = "ابدأ هكذا ثم أضف اسمك " + de("Ich heiße …");
+    case "write": {
+      let note = writingCheck($("#writing").value, course[a.i]);
+      if (note) {
+        $("#feedback").innerHTML = mixed(note);
+        if ($("#writing").value.trim()) activity("تعبير", false);
         return;
       }
-      if (
-        !/[a-zäöüß]{2}/i.test($("#writing").value) ||
-        !$("#checked").checked
-      ) {
-        $("#feedback").textContent =
-          "اكتب إجابتك بالألمانية ثم ضع علامة بعد مراجعتها.";
-        return;
-      }
+      activity("تعبير", null);
       advance();
       break;
-    case "rev":
-      revision(t);
-      break;
-    case "flip":
-      $("#reveal").innerHTML =
-        "<h2>" +
-        a.w.a +
-        '</h2><div class="wrap">' +
-        btn("rate:0", "نسيتها", "outline") +
-        main("rate:1", "تذكّرتها") +
-        "</div>";
-      break;
-    case "rate":
-      if (!n) a.s.err++;
-      if (a.mode === "due") {
-        schedule(a.w.id, !!n);
-        if (n) earn(2);
-      } else if (!n) schedule(a.w.id, false);
-      advance();
-      break;
+    }
   }
 });
 setInterval(() => {
@@ -1359,7 +1360,19 @@ setInterval(() => {
     nowDay = day();
     render();
   }
-  if (active && modal.open && !document.hidden) {
+  ticks();
+  let vid = modal.querySelector("video"),
+    sound = modal.querySelector("audio");
+  if (
+    active &&
+    modal.open &&
+    !document.hidden &&
+    (Date.now() - lastAction < 60000 ||
+      recording ||
+      (player && !player.paused) ||
+      (vid && !vid.paused) ||
+      (sound && !sound.paused))
+  ) {
     today().sec++;
     if (today().sec % 5 === 0) save();
   }

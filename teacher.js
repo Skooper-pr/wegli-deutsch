@@ -170,6 +170,14 @@ function lessonIntro() {
       c.title +
       '</h2><p class="explain">' +
       introTasks[k] +
+      " " +
+      [
+        "انتبه لأول عبارة.",
+        "لاحظ ترتيب أجزاء الجملة.",
+        "ابحث عن إجابة السؤال التالي.",
+        "فكّر في تغيير واحد.",
+      ][k] +
+      (k === 2 ? " <bdi>" + c.quiz[0] + "</bdi>" : "") +
       "</p>" +
       watch(i, k) +
       '<details class="script"><summary>اقرأ الشرح بدل المشاهدة</summary><p>' +
@@ -186,6 +194,7 @@ function lessonIntro() {
   );
 }
 function beginBasics(n = 0) {
+  rememberAction("basic:" + n);
   dispose();
   let a = (active = {
     kind: "basic",
@@ -196,7 +205,9 @@ function beginBasics(n = 0) {
   let body = "";
   if (n === 0) {
     body =
-      "<h2>كيف تقول «مرحبًا»؟</h2><p>شاهد المقطع، ثم قل الكلمة مع صديقك.</p>" +
+      "<h2>كيف تقول «مرحبًا»؟</h2><p>قابلت " +
+      places[plus().track] +
+      " صباحًا. شاهد المقطع وردّد الكلمة.</p>" +
       watch(0, 4) +
       '<div class="firstword">' +
       audio("0-0") +
@@ -239,7 +250,9 @@ function beginBasics(n = 0) {
   );
 }
 function finishBasics() {
-  if (!st.cards["0-0"]) schedule("0-0", true);
+  plus().intro[0] = true;
+  delete plus().resume;
+  if (st.unit === 0 && !st.intro) plus().walkWeek = true;
   if (!st.intro) earn(2);
   st.intro = true;
   save();
@@ -250,7 +263,8 @@ function finishBasics() {
       "<h2>كتبت أول تحيّة لك!</h2>" +
       modelHallo() +
       "<p>اكتبها في دفترك مرة. غطِّها ثم قلها عندما تتخيّل أنك تقابل صديقًا.</p>" +
-      main("freshGreetings", "تعلّم بقية التحيات") +
+      main("trail:1", "المهمة التالية · الوداع") +
+      btn("freshGreetings", "تعلّم بقية التحيات", "text") +
       btn("end", "يكفيني اليوم", "text"),
     "أنجزت البداية",
     100,
@@ -468,7 +482,9 @@ function learn(a) {
       g.swap +
       "</p>" +
       (i === 0
-        ? '<div class="tip">مثال لاسم آخر ' + de("Ich heiße Sami.") + "</div>"
+        ? '<div class="tip">اكتب اسمًا جديدًا، مثل عمر. يمكنك البدء أيضًا بـ ' +
+          de("Mein Name ist …") +
+          "</div>"
         : "") +
       '<textarea id="writing" lang="de" dir="ltr" maxlength="7000" placeholder="' +
       (i === 0 ? "Ich heiße …" : "…") +
@@ -480,7 +496,7 @@ function learn(a) {
       (i < 12 ? "تحدٍّ إضافي اختياري" : "وسّع إجابتك") +
       "</summary><p>" +
       c.task +
-      '</p></details><label><input type="checkbox" id="checked"> قرأت ما كتبت وقارنته بالمثال</label>' +
+      '</p></details><small>الفحص الآلي محدود بأخطاء شائعة ونسخ المثال. راجع مع شريك للتصحيح الكامل.</small><label><input type="checkbox" id="checked"> قرأت ما كتبت وقارنته بالمثال</label>' +
       main("write", "احفظ وأنهِ الدرس");
   }
   openBox(
@@ -563,6 +579,10 @@ function basicGrade(reply) {
   let a = active;
   if (!reply.trim())
     return ($("#feedback").textContent = "جرّب كتابة الكلمة أولًا.");
+  if (a.step === 2) {
+    recall("0-0", norm(reply) === "hallo", "استرجاع", !!a.help, !a.failed);
+    a.failed = true;
+  }
   if (norm(reply) !== "hallo") {
     $("#feedback").className = "no";
     $("#feedback").innerHTML =
@@ -572,50 +592,4 @@ function basicGrade(reply) {
   }
   if (a.step === 1) beginBasics(2);
   else finishBasics();
-}
-function getStarted(c, k, done) {
-  const initial = !st.intro && c.i === 0;
-  const label = initial
-    ? "ابدأ من الصفر"
-    : done
-      ? c.i % 12 === 11
-        ? "اختبار المستوى"
-        : "الوحدة التالية"
-      : st.sessions[c.i + "-" + k]
-        ? "تابع الدرس"
-        : "شاهد الدرس";
-  const cmd = initial
-    ? "basic:0"
-    : done
-      ? "nextUnit"
-      : "start:" + c.i + ":" + k;
-  return (
-    '<section class="hero ' +
-    (initial ? "introHero" : "") +
-    '">' +
-    tag(
-      initial
-        ? "بدايتك مع الألمانية"
-        : levels[Math.floor(c.i / 12)] + " · الوحدة " + ((c.i % 12) + 1),
-    ) +
-    "<h2>" +
-    (initial ? "أول كلمة لك" : c.title) +
-    '</h2><div class="meta">' +
-    (initial
-      ? "كيف تقول «مرحبًا»؟"
-      : done
-        ? "أكملت دروس هذه الوحدة"
-        : titles[k]) +
-    "</div>" +
-    main(cmd, I(done && !initial ? "ArrowLeft" : "Play", 18) + label) +
-    '</section><div class="quick">' +
-    btn("basic:0", I("CirclePlay", 19) + "أول كلمة", "text") +
-    btn(
-      "book:" + c.i + ":" + (done ? 0 : k),
-      I("NotebookPen", 18) + "دفتر الوحدة",
-      "text",
-    ) +
-    btn("abc", I("Languages", 18) + "الحروف", "text") +
-    "</div>"
-  );
 }
